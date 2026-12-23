@@ -112,7 +112,8 @@ def _extract_time(m):
     if not hours:
         return 0, 0, 0
     hours = int(hours)
-    minutes = int(m.group('minutes'))
+    minutes = m.group('minutes')
+    minutes = int(minutes) if minutes else 0
     seconds = m.group('seconds')
     if seconds:
         seconds = seconds.replace(',', '.').split('.', 1)[0]
@@ -1429,13 +1430,20 @@ class Calendar(object):
         m = self.ptc.CRE_TIMEHMS.search(s)
         if m is not None:
             hr, mn, sec = _extract_time(m)
+        else:
+            m = self.ptc.CRE_TIMEHMS2.search(s)
+            if m is not None and m.group('tsep') and not m.group('minutes'):
+                hr, mn, sec = _extract_time(m)
+            else:
+                m = None
         if hr == 24:
             hr = 0
 
         # time validation
         if hr < 24 and mn < 60 and sec < 60:
             sourceTime = (yr, mth, dy, hr, mn, sec, wd, yd, isdst)
-            _pop_time_accuracy(m, self.currentContext)
+            if m is not None:
+                _pop_time_accuracy(m, self.currentContext)
 
         return sourceTime
 
@@ -1523,7 +1531,15 @@ class Calendar(object):
             if self._UnitsTrapped(s, m, 'units'):
                 debug and logging.debug('day suffix trapped by unit match')
             else:
-                if (m.group('qty') != s):
+                # A bare "10h" with a time separator is a clock time in locales
+                # where 'h' is a time separator; let the time parser handle it.
+                # Keep it as a duration inside a modifier ("dans 2h").
+                qty_text = m.group('qty').strip()
+                tm = self.ptc.CRE_TIMEHMS2.search(qty_text)
+                is_clock_time = (tm is not None and tm.group('tsep') and not tm.group('minutes') and not tm.group('seconds') and len(self._ctxStack._pdtContextStack__stack) <= 1 and qty_text[tm.start('hours'):tm.end('meridian')].strip() == qty_text)
+                if is_clock_time:
+                    debug and logging.debug('unit looks like clock time, skip')
+                elif (m.group('qty') != s):
                     # capture remaining string
                     parseStr = m.group('qty')
                     chunk1 = s[:m.start('qty')].strip()
@@ -1568,7 +1584,15 @@ class Calendar(object):
             if self._UnitsTrapped(s, m, 'qunits'):
                 debug and logging.debug('day suffix trapped by qunit match')
             else:
-                if (m.group('qty') != s):
+                # A bare "10h" with a time separator is a clock time in locales
+                # where 'h' is a time separator; let the time parser handle it.
+                # Keep it as a duration inside a modifier ("dans 2h").
+                qty_text = m.group('qty').strip()
+                tm = self.ptc.CRE_TIMEHMS2.search(qty_text)
+                is_clock_time = (tm is not None and tm.group('tsep') and not tm.group('minutes') and not tm.group('seconds') and len(self._ctxStack._pdtContextStack__stack) <= 1 and qty_text[tm.start('hours'):tm.end('meridian')].strip() == qty_text)
+                if is_clock_time:
+                    debug and logging.debug('qunit looks like clock time, skip')
+                elif (m.group('qty') != s):
                     # capture remaining string
                     parseStr = m.group('qty')
                     chunk1 = s[:m.start('qty')].strip()
@@ -1900,6 +1924,13 @@ class Calendar(object):
                 chunk2 = s[m.end('minutes'):]
 
             s = '%s %s' % (chunk1, chunk2)
+        elif not self.ptc.locale.usesMeridian:
+            m2 = self.ptc.CRE_TIMEHMS2.search(s)
+            if m2 is not None and m2.group('tsep') and not m2.group('minutes'):
+                parseStr = '%s%s' % (m2.group('hours'), m2.group('tsep'))
+                chunk1 = s[:m2.start('hours')]
+                chunk2 = s[m2.end('meridian'):]
+                s = '%s %s' % (chunk1, chunk2)
 
         if parseStr:
             debug and logging.debug(
@@ -2327,7 +2358,8 @@ class Calendar(object):
             m = self.ptc.CRE_TIMEHMS2.search(inputString[startpos:])
             if m is not None:
                 if leftmost_match[1] == 0 or \
-                        leftmost_match[0] > m.start('hours') + startpos:
+                        leftmost_match[0] > m.start('hours') + startpos or \
+                        (leftmost_match[0] == m.start('hours') + startpos and leftmost_match[4] == 'qunits' and m.group('tsep')):
                     leftmost_match[0] = m.start('hours') + startpos
                     leftmost_match[1] = m.end('meridian') + startpos
                     leftmost_match[2] = inputString[leftmost_match[0]:
@@ -2827,7 +2859,7 @@ class Constants(object):
                                (?P<hours>\d\d?)
                                (?:
                                    (?P<tsep>{timeseparator}|)
-                                   (?P<minutes>\d\d?)
+                                   (?P<minutes>\d\d?)?
                                    (?:(?P=tsep)
                                        (?P<seconds>\d\d?
                                            (?:[\.,]\d+)?

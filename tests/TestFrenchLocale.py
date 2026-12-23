@@ -129,6 +129,29 @@ class test(unittest.TestCase):
         self.ptc.CurrentDOWParseStyle = o1
         self.ptc.DOWParseStyle = o2
 
+    def testHourWithTimeSeparator(self):
+        start = datetime.datetime(2026, 12, 23, 9, 0, 0).timetuple()
+
+        target = datetime.datetime(2026, 12, 23, 10, 0, 0).timetuple()
+        self.assertExpectedResult(
+            self.cal.parse('10h', start), (target, pdtContext(pdtContext.ACU_HOUR)))
+        self.assertExpectedResult(
+            self.cal.parse('à 10h', start), (target, pdtContext(pdtContext.ACU_HOUR)))
+
+        target = datetime.datetime(2026, 12, 23, 15, 0, 0).timetuple()
+        self.assertExpectedResult(
+            self.cal.parse('à 15h', start), (target, pdtContext(pdtContext.ACU_HOUR)))
+
+        target = datetime.datetime(2026, 12, 24, 10, 0, 0).timetuple()
+        self.assertExpectedResult(
+            self.cal.parse('demain à 10h', start),
+            (target, pdtContext(pdtContext.ACU_DAY | pdtContext.ACU_HOUR)))
+
+        target = datetime.datetime(2027, 3, 17, 10, 0, 0).timetuple()
+        self.assertExpectedResult(
+            self.cal.parse('17 mars à 10h', start),
+            (target, pdtContext(pdtContext.ACU_MONTH | pdtContext.ACU_DAY | pdtContext.ACU_HOUR)))
+
 
 if __name__ == "__main__":
     unittest.main()
