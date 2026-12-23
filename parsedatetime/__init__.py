@@ -966,6 +966,7 @@ class Calendar(object):
 
         elif unit in self.ptc.units['days']:
             if offset == 0:
+                clock = (17, 0, 0)
                 if modifier == 'end of':
                     # Resolve relative days first, since they reset the clock to the start of the day.
                     remaining, day, matched = self._partialParseDayStr(
@@ -973,7 +974,19 @@ class Calendar(object):
                     if matched:
                         yr, mth, dy, _, _, _, wd, yd, isdst = day
                         chunk1, chunk2 = remaining, ''
-                sourceTime = (yr, mth, dy, 17, 0, 0, wd, yd, isdst)
+                    else:
+                        text = f'{chunk1} {chunk2}'.strip()
+                        if text:
+                            day, subctx = self.parse(
+                                text, sourceTime, VERSION_CONTEXT_STYLE)
+                            # Keep the result even if it has its own time:
+                            # parsing the text again is slow when repeated.
+                            if subctx.hasDate:
+                                yr, mth, dy, hr, mn, sec, wd, yd, isdst = day
+                                chunk1, chunk2 = '', ''
+                                if subctx.hasTime:
+                                    clock = (hr, mn, sec)
+                sourceTime = (yr, mth, dy, *clock, wd, yd, isdst)
                 ctx.updateAccuracy(ctx.ACU_HALFDAY)
             elif offset == 2:
                 start = datetime.datetime(yr, mth, dy, hr, mn, sec)

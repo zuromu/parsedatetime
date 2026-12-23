@@ -21,7 +21,8 @@ class test(unittest.TestCase):
     def testRepeatedModifierIsFast(self):
         # used to double in time for every repetition (60 never finished)
         for text in ('x ago ' * 60, 'x next ' * 60, 'x from ' * 60,
-                     'x before 3 ' * 40, 'next x last ' * 40):
+                     'x before 3 ' * 40, 'next x last ' * 40,
+                     'end of day 3pm ' * 60):
             began = time.time()
             self.cal.parse(text, self.start)
             self.assertLess(time.time() - began, 5, text[:20])
