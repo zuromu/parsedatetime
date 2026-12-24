@@ -1106,6 +1106,8 @@ class Calendar(object):
             start = datetime.datetime(yr, mth, dy, hr, mn, sec)
             target = start + datetime.timedelta(days=offset)
             sourceTime = target.timetuple()
+        elif unit.isdigit() and chunk2 in self.ptc.units['years']:
+            sourceTime = self._buildTime(sourceTime, unit, modifier, chunk2)
         elif unit.isdigit() and chunk2 in self.ptc.units['days']:
             offsetByUnit = int(unit)
             if offset == 0 and offsetByUnit == 0:
