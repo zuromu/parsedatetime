@@ -1048,10 +1048,32 @@ class Calendar(object):
                 target = start + datetime.timedelta(days=1)
                 sourceTime = target.timetuple()
             else:
-                start = datetime.datetime(yr, mth, dy, startHour,
-                                          startMinute, startSecond)
-                target = start + datetime.timedelta(days=offset)
-                sourceTime = target.timetuple()
+                m = re.match(r'\s*of\b\s*(.*)', chunk2, re.DOTALL)
+                if modifier == 'last' and m and m.group(1).strip():
+                    rest = m.group(1).strip()
+                    normalized = rest.lower()
+                    if normalized in ('month', 'the month', 'year', 'the year',
+                                      'week', 'the week'):
+                        period = normalized.replace('the ', '')
+                        t, subctx = self.parse('this ' + period, sourceTime,
+                                               VERSION_CONTEXT_STYLE)
+                    else:
+                        t, subctx = self.parse(rest, sourceTime,
+                                               VERSION_CONTEXT_STYLE)
+                    if subctx.hasDateOrTime:
+                        sourceTime = self._endOfPeriod(rest.split()[0], t, subctx,
+                                                       sourceTime)
+                        chunk2 = ''
+                    else:
+                        start = datetime.datetime(yr, mth, dy, startHour,
+                                                  startMinute, startSecond)
+                        target = start + datetime.timedelta(days=offset)
+                        sourceTime = target.timetuple()
+                else:
+                    start = datetime.datetime(yr, mth, dy, startHour,
+                                              startMinute, startSecond)
+                    target = start + datetime.timedelta(days=offset)
+                    sourceTime = target.timetuple()
             ctx.updateAccuracy(ctx.ACU_DAY)
 
         elif unit in self.ptc.units['hours']:

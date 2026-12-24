@@ -25,3 +25,18 @@ def test_end_of_month_and_year(phrase, expected):
 
     assert result == expected
     assert context.hasDate
+
+
+@pytest.mark.parametrize('phrase, expected', [
+    ('last day of next month', datetime(2027, 1, 31, 9)),
+    ('last day of last month', datetime(2026, 11, 30, 9)),
+    ('last day of this month', datetime(2026, 12, 31, 9)),
+    ('last day of february', datetime(2027, 2, 28, 10, 20, 30)),
+    ('last day of next year', datetime(2027, 12, 31, 9)),
+    ('last day of month', datetime(2026, 12, 31, 9)),
+])
+def test_last_day_of_period(phrase, expected):
+    result, context = pdt.Calendar().parseDT(phrase, SOURCE)
+
+    assert result == expected
+    assert context.hasDate
